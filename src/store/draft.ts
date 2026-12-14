@@ -1,9 +1,14 @@
 // 시트에서 고치는 중인 값. 저장(체크)을 눌러야 진짜 저장소에 들어가고, ×로 닫으면 버려요.
 // 수면 | 기상(PlanEdit)과 알람 추가(AlarmAdd)가 미션·소리 화면을 같이 써서 한 곳에 둬요.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { get, set, type ExtraAlarm, type MissionConfig, type SleepSchedule } from './index';
+import { prepareAppBlock } from '../app-block';
+import { get, set, type ExtraAlarm, type MissionConfig, type SleepSchedule, type SleepSound } from './index';
 
-type Draft = { schedule: SleepSchedule; alarm: ExtraAlarm | null };
+type Draft = {
+  schedule: SleepSchedule;
+  alarm: ExtraAlarm | null;
+  sleepSound?: Pick<SleepSound, 'scenes' | 'offAfter' | 'favorites'>;
+};
 
 let draft: Draft = { schedule: get('schedule'), alarm: null };
 const listeners = new Set<() => void>();
@@ -58,11 +63,14 @@ export function setDraftMissions(missions: MissionConfig[]) {
 
 export function commitDraft() {
   if (draft.alarm) {
-    const alarms = get('alarms').filter((a) => a.id !== draft.alarm!.id);
-    set('alarms', [...alarms, draft.alarm].sort((a, b) => a.time.localeCompare(b.time)));
+    const alarm = draft.alarm;
+    const current = get('alarms');
+    const prepared = prepareAppBlock(alarm, current.find((a) => a.id === alarm.id));
+    set('alarms', [...current.filter((a) => a.id !== alarm.id), prepared].sort((a, b) => a.time.localeCompare(b.time)));
   } else {
     if (draft.schedule.wakeTime !== get('schedule').wakeTime) set('wakeOnce', null); // 일정을 바꾸면 한 번만 바꾼 기상은 지워요
     set('schedule', { ...draft.schedule, enabled: true });
+    if (draft.sleepSound) set('sleepSound', { ...get('sleepSound'), ...draft.sleepSound });
   }
 }
 

@@ -1,3 +1,4 @@
+import type { WakeCompletion } from './mission-history';
 import type { NightRecord } from './types';
 
 const NIGHT_KEY = 'slipper.nights';
@@ -20,4 +21,24 @@ export function readNightRecords(limit: number): NightRecord[] {
   return readAllNights()
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, limit);
+}
+
+function wakeCompletions(): WakeCompletion[] {
+  return JSON.parse(readSetting('wakeCompletions') ?? '[]');
+}
+
+export function saveWakeCompletion(completion: WakeCompletion) {
+  const all = wakeCompletions();
+  if (!all.some((result) => result.occurrence === completion.occurrence)) {
+    writeSetting('wakeCompletions', JSON.stringify([...all, completion]));
+  }
+}
+
+export function readWakeDays() {
+  return [...new Set(wakeCompletions().map(({ day }) => day))];
+}
+
+export function readWakeCompletions(from: string, to: string): WakeCompletion[] {
+  return wakeCompletions().filter(({ occurrence }) => occurrence >= from && occurrence < to)
+    .sort((a, b) => a.occurrence.localeCompare(b.occurrence));
 }

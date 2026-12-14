@@ -1,7 +1,7 @@
 import ExpoModulesCore
 import Vision
 
-// 사진 미션 비교(Vision)와 스쿼트 카메라(MediaPipe, SquatView.swift). 모두 폰 안에서만 처리해요.
+// 사진 미션 비교(Vision)와 동작 미션 카메라(MediaPipe, SquatView.swift). 모두 폰 안에서만 처리해요.
 public class SlipperVisionModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SlipperVision")
@@ -15,12 +15,9 @@ public class SlipperVisionModule: Module {
 
     View(SquatView.self) {
       Events("onPose", "onRep")
-      Prop("downAngle") { (v: SquatView, x: Double) in v.downAngle = x }
-      Prop("upAngle") { (v: SquatView, x: Double) in v.upAngle = x }
-      Prop("minVisibility") { (v: SquatView, x: Double) in v.minVisibility = x }
-      Prop("minRepSec") { (v: SquatView, x: Double) in v.minRepSec = x }
-      Prop("maxRepSec") { (v: SquatView, x: Double) in v.maxRepSec = x }
-      Prop("active") { (v: SquatView, x: Bool) in v.active = x }
+      Prop("movement") { (v: SquatView, x: String) in v.setMovement(x) }
+      Prop("thresholds") { (v: SquatView, x: [String: Double]) in v.setThresholds(x) }
+      Prop("active") { (v: SquatView, x: Bool) in v.setActive(x) }
     }
   }
 }

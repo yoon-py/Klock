@@ -1,6 +1,7 @@
 // 저장소는 이 파일 하나로 모아요. 나중에 백업·동기화를 붙일 때 여기만 바꾸면 돼요.
+import type { SleepGoal } from '../sleep-report';
 import { useSyncExternalStore } from 'react';
-import type { ExtraAlarm, NightRecord, SleepSchedule, SleepSound } from './types';
+import type { ExtraAlarm, NightRecord, SleepSchedule, SleepSound, WakeOverride } from './types';
 import { readNightRecords, readSetting, saveNightRecord, writeSetting } from './persistence';
 
 export * from './types';
@@ -20,7 +21,7 @@ const defaults = {
     lock: { allowList: null, leadMinutes: 60 },
   } as SleepSchedule,
   // 수면 탭 다이얼로 "다음 기상 한 번만" 바꾼 것. replaces = 대신하는 원래 기상 시각
-  wakeOnce: null as { at: string; replaces: string } | null,
+  wakeOnce: null as WakeOverride | null,
   alarms: [] as ExtraAlarm[],
   sleepSound: {
     scenes: ['fire'],
@@ -33,7 +34,9 @@ const defaults = {
   photos: [] as { id: string; uri: string }[],
   codes: [] as { id: string; value: string; name: string; photoUri?: string }[],
   // 설정: 밤사이 소리 녹음 (끄면 듣지도 않아요, SPEC 9장)
-  prefs: { recordNight: true, appearance: 'system' as 'system' | 'light' | 'dark' },
+  prefs: { recordNight: false, nightSoundConsent: false, appearance: 'system' as 'system' | 'light' | 'dark' },
+  sleepGoals: [] as SleepGoal[],
+  healthSleepRequested: false,
   // 처음 한 번만 보이는 안내들 (튜토리얼, 앱 제한·사운드 안내, 폰 두는 곳)
   seen: { tour: false, hintBlock: false, hintSound: false, phoneTip: false },
   // AlarmKit 알람 (src/alarm.ts): 울릴 것(key) → 예약한 알람 id들, 지금 미션 중인 것, 미션까지 끝낸 것
@@ -55,6 +58,8 @@ export function get<K extends Key>(key: K): Settings[K] {
     const parsed = raw ? JSON.parse(raw) : defaults[key];
     if (key === 'schedule') {
       cache[key] = { ...defaults.schedule, ...parsed } as Settings[K];
+    } else if (key === 'prefs') {
+      cache[key] = { ...defaults.prefs, ...parsed, recordNight: parsed.nightSoundConsent === true && parsed.recordNight === true } as Settings[K];
     } else if (key === 'alarms') {
       const schedule = get('schedule');
       cache[key] = (parsed as Partial<ExtraAlarm>[]).map((alarm) => ({

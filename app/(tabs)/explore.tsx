@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { get, useSetting, type SceneId, type SleepSound, type WakeSoundId } from '../../src/store';
-import { updateDraftAlarmSound, useDraft } from '../../src/store/draft';
+import { updateDraft, updateDraftAlarmSound, useDraft } from '../../src/store/draft';
 import { getNightState, startSound } from '../../src/store/night';
 import { SCENES, scene, soundLine } from '../../src/scenes';
 import { WAKE_SOUNDS, wakeSoundFile, wakeSoundName } from '../../src/sounds';
@@ -20,13 +20,16 @@ const OFFS: { label: string; value: SleepSound['offAfter'] }[] = [
 const PREVIEW_MS = 10_000;
 
 export default function Explore() {
-  const params = useLocalSearchParams<{ mode?: string; picker?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; picker?: string; from?: string }>();
   const inset = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>(params.mode === 'alarm' ? 'alarm' : 'sleep');
   const picker = params.picker === '1';
-  const [sleepSound, setSleepSound] = useSetting('sleepSound');
+  const fromPlan = params.from === 'plan' && params.mode === 'sleep';
+  const standalone = params.from === 'sleep' || fromPlan;
+  const [savedSleepSound, setSleepSound] = useSetting('sleepSound');
   const [schedule, setSchedule] = useSetting('schedule');
   const draft = useDraft();
+  const sleepSound = fromPlan && draft.sleepSound ? { ...savedSleepSound, ...draft.sleepSound } : savedSleepSound;
   const selectedAlarm = picker ? (draft.alarm ?? draft.schedule).wakeSound : schedule.wakeSound;
   const [playing, setPlaying] = useState<string | null>(null);
   const players = useRef<AudioPlayer[]>([]);
@@ -66,6 +69,11 @@ export default function Explore() {
   const previewAlarm = (id: WakeSoundId) => play(`alarm:${id}`, [wakeSoundFile(id)], [picker ? (draft.alarm ?? draft.schedule).volume : schedule.volume]);
 
   const saveSleep = (next: SleepSound) => {
+    if (fromPlan) {
+      const { scenes, favorites, offAfter } = next;
+      updateDraft((value) => { value.sleepSound = { scenes, favorites, offAfter }; });
+      return;
+    }
     setSleepSound(next);
     const night = getNightState();
     if (night.active) startSound(night.phase === 'listen');
@@ -90,15 +98,15 @@ export default function Explore() {
   return (
     <View style={[st.page, { paddingTop: inset.top + 24 }]}>
       <View style={st.header}>
-        <Text style={st.title}>{picker ? '알람 사운드 선택' : '탐색'}</Text>
-        {picker ? (
+        <Text style={st.title}>{picker ? '알람 사운드 선택' : standalone ? (mode === 'sleep' ? '수면 사운드' : '기상 사운드') : '탐색'}</Text>
+        {picker || standalone ? (
           <Pressable accessibilityLabel="완료" onPress={() => { stop(); router.back(); }} style={st.doneButton}>
             <Text style={st.doneText}>완료</Text>
           </Pressable>
         ) : null}
       </View>
 
-      {!picker ? (
+      {!picker && !standalone ? (
         <View style={st.segment}>
           {(['sleep', 'alarm'] as const).map((item) => (
             <Pressable key={item} accessibilityRole="tab" accessibilityState={{ selected: mode === item }} onPress={() => { stop(); setMode(item); }} style={[st.segmentButton, mode === item && st.segmentButtonOn]}>

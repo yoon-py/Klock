@@ -1,84 +1,95 @@
-// 걷기 미션 (SPEC 6.15, 디자인 MissionWalk → MissionWalkCount). 아이폰 만보기 센서로 시작한 뒤 걸음 수를 세요.
-// ponytail: 아이폰은 걸음 수를 몇 초에 한 번씩 묶어서 알려 줘서 숫자가 한 번에 여러 개 줄 수 있어요.
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
-import { BigCount, Clear, MissionTop, Prepare, sfx, st as m } from '../../src/components/mission';
-import { getRun } from '../../src/store/run';
-import { color } from '../../src/theme';
+import { Clear, MissionGoal, MissionTop, Prepare, sfx } from '../../src/components/mission';
+import { getMissionAttempt, getRun } from '../../src/store/run';
+import { klockColor } from '../../src/theme';
 
-type SensorsPackage = typeof import('expo-sensors');
-
-let cachedSensors: SensorsPackage | null | undefined;
-
-function getSensorsPackage() {
-  if (cachedSensors !== undefined) return cachedSensors;
-  try {
-    cachedSensors = require('expo-sensors') as SensorsPackage;
-  } catch {
-    cachedSensors = null;
-  }
-  return cachedSensors;
-}
+type Pedometer = typeof import('expo-sensors')['Pedometer'];
 
 export default function WalkRoute() {
-  const sensorsPackage = getSensorsPackage();
-  if (!sensorsPackage) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
-        <MissionTop progressKey="pedometer-module-unavailable" />
-        <Clear text="걷기 미션을 건너뛰어요" />
-      </View>
-    );
-  }
-  return <Walk Pedometer={sensorsPackage.Pedometer} />;
+  return <Walk key={getMissionAttempt()} />;
 }
 
-function Walk({ Pedometer }: { Pedometer: SensorsPackage['Pedometer'] }) {
-  const mission = getRun().missions[getRun().index];
+function Walk() {
+  const run = getRun();
+  const mission = run.missions[run.index];
   const total = mission?.type === 'walk' ? mission.steps : 50;
-  const [phase, setPhase] = useState<'prep' | 'count' | 'clear' | 'denied'>('prep');
+  const [phase, setPhase] = useState<'prep' | 'count' | 'clear' | 'denied' | 'unavailable'>('prep');
   const [left, setLeft] = useState<number>(total);
-  const last = useRef<number>(total);
+  const verifiedLeft = useRef<number>(total);
+  const displayedLeft = useRef<number>(total);
+  const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (phase !== 'count') return;
     let sub: { remove(): void } | undefined;
     let alive = true;
+
+    const redraw = () => {
+      if (!alive || displayedLeft.current <= verifiedLeft.current) return;
+      displayedLeft.current--;
+      setLeft(displayedLeft.current);
+      timeout.current = displayedLeft.current > verifiedLeft.current ? setTimeout(redraw, 55) : undefined;
+    };
+
     (async () => {
-      const ok = (await Pedometer.isAvailableAsync()) && (await Pedometer.requestPermissionsAsync()).granted;
-      if (!alive) return;
-      if (!ok) return setPhase('denied');
-      sub = Pedometer.watchStepCount(({ steps }) => {
-        const l = Math.max(0, total - steps);
-        if (l === last.current) return;
-        last.current = l;
-        sfx('rep');
-        setLeft(l);
-        if (l === 0) setTimeout(() => setPhase('clear'), 500);
-      });
+      try {
+        const { Pedometer } = require('expo-sensors') as { Pedometer: Pedometer };
+        if (!await Pedometer.isAvailableAsync()) {
+          if (alive) setPhase('unavailable');
+          return;
+        }
+        if (!(await Pedometer.requestPermissionsAsync()).granted) {
+          if (alive) setPhase('denied');
+          return;
+        }
+        if (!alive) return;
+        sub = Pedometer.watchStepCount(({ steps }) => {
+          if (!alive || !Number.isFinite(steps)) return;
+          const remaining = Math.max(0, total - Math.floor(steps));
+          if (remaining >= verifiedLeft.current) return;
+          verifiedLeft.current = remaining;
+          sfx('rep');
+          if (remaining === 0) {
+            clearTimeout(timeout.current);
+            setLeft(0);
+            setPhase('clear');
+          } else if (!timeout.current) redraw();
+        });
+      } catch {
+        if (alive) setPhase('unavailable');
+      }
     })();
-    return () => { alive = false; sub?.remove(); };
+
+    return () => {
+      alive = false;
+      clearTimeout(timeout.current);
+      timeout.current = undefined;
+      sub?.remove();
+    };
   }, [phase, total]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <View style={{ flex: 1, backgroundColor: klockColor.background }}>
       <MissionTop progressKey={phase + left} />
       {phase === 'prep' ? <Prepare onDone={() => setPhase('count')} /> : null}
-      {phase === 'count' || phase === 'clear' ? (
-        <>
-          <Text style={[m.h2, { position: 'absolute', top: 300, left: 24, right: 24, fontWeight: '600' }]}>가볍게 걸으세요</Text>
-          <BigCount left={left} max={total} top={400} />
-        </>
-      ) : null}
-      {phase === 'denied' ? (
-        <View style={{ position: 'absolute', top: 300, left: 24, right: 24, gap: 16, alignItems: 'center' }}>
-          <Text style={[m.h2, { fontWeight: '600' }]}>{'동작 및 피트니스 권한이\n꺼져 있어요'}</Text>
-          <Pressable onPress={() => Linking.openSettings()} style={{ height: 50, paddingHorizontal: 24, borderRadius: 25, backgroundColor: color.accent, justifyContent: 'center' }}>
-            <Text style={{ fontSize: 17, fontWeight: '600', color: '#000' }}>설정에서 켜기</Text>
-          </Pressable>
+      {phase === 'count' ? <MissionGoal name="걷기" guide="휴대폰을 들고 가볍게 걸어 주세요" value={left} unit="걸음" /> : null}
+      {phase === 'count' ? (
+        <View pointerEvents="none" style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 120 }}>
+          <Text style={{ fontSize: 16, color: klockColor.textSecondary }}>걸음 수가 감지되면 숫자가 줄어요</Text>
         </View>
       ) : null}
       {phase === 'clear' ? <Clear /> : null}
+      {phase === 'denied' || phase === 'unavailable' ? (
+        <View style={{ flex: 1, justifyContent: 'center', gap: 14, alignItems: 'center', padding: 24 }}>
+          <Text style={{ color: klockColor.textPrimary, fontSize: 17, textAlign: 'center' }}>
+            {phase === 'denied' ? '동작 및 피트니스 권한이 필요해요' : '이 기기에서 걸음 수를 확인할 수 없어요'}
+          </Text>
+          {phase === 'denied' ? <Pressable onPress={() => Linking.openSettings()} style={{ padding: 12 }}>
+            <Text style={{ color: klockColor.alarm, fontSize: 17, fontWeight: '600' }}>설정에서 켜기</Text>
+          </Pressable> : null}
+        </View>
+      ) : null}
     </View>
   );
 }

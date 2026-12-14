@@ -14,10 +14,10 @@ export function useCamera() {
   return perm?.granted ?? false;
 }
 
-export function PermissionOff({ what = '카메라' }: { what?: string }) {
+export function PermissionOff({ what = '카메라', showClose = true }: { what?: string; showClose?: boolean }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
-      <CloseButton />
+      {showClose ? <CloseButton /> : null}
       <Text style={{ fontSize: 17, color: color.text }}>{what} 권한이 꺼져 있어요</Text>
       <Pressable onPress={() => Linking.openSettings()} style={{ height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: color.fill, justifyContent: 'center' }}>
         <Text style={{ fontSize: 17, fontWeight: '600', color: color.accent }}>설정에서 켜기</Text>

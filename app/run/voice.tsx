@@ -38,7 +38,7 @@ export default function VoiceRoute() {
     return (
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         <MissionTop progressKey="speech-module-unavailable" />
-        <Clear text="음성 인식 미션을 건너뛰어요" />
+        <Clear skipped text="음성 인식 미션을 건너뛰어요" />
       </View>
     );
   }

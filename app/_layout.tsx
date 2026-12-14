@@ -1,12 +1,13 @@
-import { useEffect } from 'react';
-import { Appearance, AppState, Platform } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Alert, Appearance, AppState, Platform } from 'react-native';
 import { Stack, router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { ring, ringIfPending, scheduleAlarms } from '../src/alarm';
-import { useSetting } from '../src/store';
+import { get, useSetting } from '../src/store';
 import { getNightState, resumeNight } from '../src/store/night';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { syncAppBlocks } from '../src/app-block';
 import { color } from '../src/theme';
 
 export default function RootLayout() {
@@ -16,6 +17,27 @@ export default function RootLayout() {
   const [wakeOnce] = useSetting('wakeOnce');
   const [prefs] = useSetting('prefs');
   useEffect(() => { scheduleAlarms().catch(() => {}); }, [schedule, alarms, wakeOnce]);
+  const lastBlockError = useRef<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    const report = (message: string) => {
+      if (!active || lastBlockError.current === message) return;
+      lastBlockError.current = message;
+      Alert.alert('앱 차단 일정을 적용할 수 없어요', message);
+    };
+    const sync = () => {
+      syncAppBlocks(get('alarms'), get('schedule'), get('wakeOnce')).then((ok) => {
+        if (ok && active) lastBlockError.current = null;
+        else if (!ok) report('설정에서 Klock의 스크린타임 권한을 확인해 주세요.');
+      }).catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : '';
+        report(message || '앱 차단 설정을 확인한 뒤 다시 시도해 주세요.');
+      });
+    };
+    sync();
+    const listener = AppState.addEventListener('change', (state) => { if (state === 'active') sync(); });
+    return () => { active = false; listener.remove(); };
+  }, [alarms, schedule, wakeOnce]);
   useEffect(() => {
     // react-native-web에는 setColorScheme 구현이 없어요. 웹은 브라우저의 prefers-color-scheme을 따라갑니다.
     if (Platform.OS !== 'web') Appearance.setColorScheme(prefs.appearance === 'system' || !prefs.appearance ? 'unspecified' : prefs.appearance);

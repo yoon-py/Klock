@@ -6,7 +6,7 @@ export default function SquatSettings() {
   return (
     <MissionCount
       title="스쿼트"
-      headline={'아침에 스쿼트를 하면\n몸부터 잠이 깨요'}
+      headline={'엉덩이와 한쪽 무릎이 보이게\n가볍게 앉았다 일어나세요'}
       icon="figure.cross.training"
       values={COUNTS}
       unit="회"

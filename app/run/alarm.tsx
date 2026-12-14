@@ -3,12 +3,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MISSIONS, missionTitle } from '../../src/missions';
 import { finish, getRun, goMission } from '../../src/store/run';
 
 export default function Alarm() {
   const run = getRun();
-  const first = run.missions[0];
+  const insets = useSafeAreaInsets();
+  const first = run.missions[run.index];
+  const remaining = run.missions.length - run.index;
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
   const glow = useRef(new Animated.Value(0)).current;
@@ -28,7 +31,7 @@ export default function Alarm() {
         pointerEvents="none"
         style={[st.sun, { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] }]}
       />
-      <View style={{ paddingTop: 140, alignItems: 'center' }}>
+      <View style={{ paddingTop: insets.top + 64, alignItems: 'center' }}>
         <Text style={{ fontSize: 17, color: 'rgba(255,240,225,0.75)' }}>{date}</Text>
         <Text style={{ marginTop: 2, fontSize: 104, fontWeight: '200', letterSpacing: -3, color: '#FFF6E8' }}>{time}</Text>
         <Text style={{ marginTop: 10, fontSize: 24, fontWeight: '600', color: '#FFF6E8' }}>{run.label || '좋은 아침이에요'}</Text>
@@ -38,7 +41,7 @@ export default function Alarm() {
         </View>
       </View>
 
-      <View style={st.card}>
+      <View style={[st.card, { bottom: insets.bottom + (first ? 62 : 24) }]}>
         {first ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -47,12 +50,12 @@ export default function Alarm() {
               </View>
               <View style={{ gap: 3, flex: 1 }}>
                 <Text style={{ fontSize: 20, fontWeight: '600', color: '#FFF6E8' }}>
-                  {missionTitle(first)}{run.missions.length > 1 ? ` 외 ${run.missions.length - 1}개` : ''}
+                  {missionTitle(first)}{remaining > 1 ? ` 외 ${remaining - 1}개` : ''}
                 </Text>
-                <Text style={{ fontSize: 14, color: 'rgba(255,240,225,0.78)' }}>끝내면 알람이 꺼지고 모든 앱이 열려요</Text>
+                <Text style={{ fontSize: 14, color: 'rgba(255,240,225,0.78)' }}>미션을 끝내면 알람이 꺼져요</Text>
               </View>
             </View>
-            <Pressable onPress={() => goMission(0)} style={st.button}>
+            <Pressable onPress={goMission} style={st.button}>
               <Text style={st.buttonText}>미션 시작</Text>
             </Pressable>
           </>
@@ -69,7 +72,7 @@ export default function Alarm() {
 const st = StyleSheet.create({
   sun: { position: 'absolute', left: '50%', bottom: -330, width: 640, height: 640, marginLeft: -320, borderRadius: 320, backgroundColor: 'rgba(255,181,71,0.45)' },
   pill: { marginTop: 18, height: 30, paddingHorizontal: 14, borderRadius: 15, backgroundColor: 'rgba(255,240,225,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 },
-  card: { position: 'absolute', left: 16, right: 16, bottom: 36, padding: 18, gap: 16, borderRadius: 28, backgroundColor: 'rgba(43,26,4,0.28)' },
+  card: { position: 'absolute', left: 16, right: 16, padding: 18, gap: 16, borderRadius: 28, backgroundColor: 'rgba(43,26,4,0.28)' },
   tile: { width: 48, height: 48, borderRadius: 14, backgroundColor: '#FFB547', alignItems: 'center', justifyContent: 'center' },
   button: { height: 56, borderRadius: 16, backgroundColor: '#FFF6E8', alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 17, fontWeight: '600', color: '#2B1A04' },

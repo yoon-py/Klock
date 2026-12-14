@@ -1,0 +1,7 @@
+/* React Native Web draws the track as the first child at 70% of the control height. */
+[data-testid='alarm-row-switch'] > div:first-child {
+  height: 34px;
+  top: -2.5px;
+  bottom: auto;
+  border-radius: 17px;
+}

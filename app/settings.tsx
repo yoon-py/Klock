@@ -1,24 +1,59 @@
 // 설정 (SPEC 6.18, 디자인 Settings). v1은 로그인이 없어서 프로필 줄은 없어요.
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import Constants from 'expo-constants';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import { Switch } from '../src/components';
-import { useSetting } from '../src/store';
+import { requestRecordingPermissionsAsync } from 'expo-audio';
+import { NativeSleep } from '../modules/klock-sleep';
+import { changeNightMeasurement } from '../src/store/night';
+import { get, useSetting } from '../src/store';
 import { color, font } from '../src/theme';
 
-export default function Settings() {
+export function SettingsContent({ embedded = false }: { embedded?: boolean } = {}) {
   const [prefs, setPrefs] = useSetting('prefs');
+  const [checking, setChecking] = useState(false);
+  const setRecording = async (enabled: boolean) => {
+    if (checking) return;
+    if (!enabled) {
+      setPrefs({ ...get('prefs'), recordNight: false });
+      changeNightMeasurement(false);
+      return;
+    }
+    if (!NativeSleep) {
+      Alert.alert('iPhone 앱에서 사용할 수 있어요');
+      return;
+    }
+    setChecking(true);
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('마이크 접근이 필요해요', 'iPhone 설정에서 Klock의 마이크 권한을 켜 주세요.', [
+          { text: '닫기', style: 'cancel' }, { text: '설정 열기', onPress: () => Linking.openSettings() },
+        ]);
+        return;
+      }
+      setPrefs({ ...get('prefs'), recordNight: true, nightSoundConsent: true });
+      changeNightMeasurement(true);
+    } catch {
+      Alert.alert('마이크 권한을 확인하지 못했어요', '다시 시도해 주세요.');
+    } finally {
+      setChecking(false);
+    }
+  };
   const appearance = prefs.appearance ?? 'system';
   const setAppearance = (next: 'system' | 'light' | 'dark') => setPrefs({ ...prefs, appearance: next });
   return (
     <ScrollView style={{ backgroundColor: color.bg }} contentContainerStyle={{ paddingTop: 54, paddingBottom: 48 }}>
-      <Pressable onPress={() => router.back()} style={st.back}>
-        <SymbolView name="chevron.left" size={18} tintColor={color.accent} weight="semibold" />
-        <Text style={{ fontSize: 17, color: color.accent }}>리포트</Text>
-      </Pressable>
-      <Text style={{ ...font.largeTitle, color: color.text, paddingHorizontal: 20 }}>설정</Text>
+      {!embedded ? (
+        <Pressable onPress={() => router.back()} style={st.back}>
+          <SymbolView name="chevron.left" size={18} tintColor={color.accent} weight="semibold" />
+          <Text style={{ fontSize: 17, color: color.accent }}>뒤로</Text>
+        </Pressable>
+      ) : null}
+      <Text style={{ ...font.largeTitle, color: color.text, paddingHorizontal: 20 }}>{embedded ? '프로필' : '설정'}</Text>
 
       <View style={{ paddingHorizontal: 16, paddingTop: 20, gap: 24 }}>
         <View style={{ gap: 7 }}>
@@ -36,11 +71,11 @@ export default function Settings() {
         <View style={{ gap: 7 }}>
           <Text style={st.caption}>기록</Text>
           <View style={st.group}>
-            <Row icon="mic.fill" tile="#E5484D" title="밤사이 소리 녹음" sub="코골이·잠꼬대만 7일 보관" divider
-              right={<Switch value={prefs.recordNight} onValueChange={(v) => setPrefs({ ...prefs, recordNight: v })} accessibilityLabel="밤사이 소리 녹음" />} />
+            <Row icon="mic.fill" tile="#E5484D" title="주변 소리 측정" sub="수면 사운드가 꺼진 뒤 마이크 사용" divider
+              right={<Switch value={prefs.recordNight} onValueChange={setRecording} accessibilityLabel="주변 소리 측정" />} />
             <Row icon="lock.fill" tile="#5E5CE6" title="권한" onPress={() => Linking.openSettings()} />
           </View>
-          <Text style={[st.caption, { lineHeight: 19 }]}>녹음은 폰 안에서만 분석하고 밖으로 보내지 않아요. 알람, 미션, 소리, 앱 제한은 알람 탭에서 바꿔요.</Text>
+          <Text style={[st.caption, { lineHeight: 19 }]}>수면 기록 중 화면이 잠겨 있어도 소리 크기를 측정해요. 크기와 시각만 기기에 저장돼요.</Text>
         </View>
 
         <View style={st.group}>
@@ -51,6 +86,10 @@ export default function Settings() {
       </View>
     </ScrollView>
   );
+}
+
+export default function Settings() {
+  return <SettingsContent />;
 }
 
 function Row({ icon, tile, title, sub, right, onPress, divider }: { icon: SFSymbol; tile: string; title: string; sub?: string; right?: React.ReactNode; onPress?: () => void; divider?: boolean }) {

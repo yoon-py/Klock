@@ -7,7 +7,7 @@ import { SymbolView } from 'expo-symbols';
 import { Slider } from '../../src/components';
 import { EndConfirm } from '../../src/components/EndConfirm';
 import { get, set, useSetting } from '../../src/store';
-import { endNight, nextWake, fadeToListen, setLayerVolume, startNight, startSound, useNight, wakeMin } from '../../src/store/night';
+import { finishNight, nextWake, fadeToListen, setLayerVolume, startNight, startSound, useNight, wakeMin } from '../../src/store/night';
 import { SCENES, scene, soundLine } from '../../src/scenes';
 import { startPlanDraft } from '../../src/store/draft';
 import { fmtKo, toMin } from '../../src/time';
@@ -62,7 +62,7 @@ export default function NightSound() {
           <Text style={{ fontSize: 16, color: 'rgba(255,255,255,0.7)' }}>{soundLine(ss.scenes)}</Text>
         </View>
         <Text style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)' }}>
-          {ss.offAfter === 'morning' ? '알람 30분 전에 서서히 꺼져요' : `${mm}:${sec} 뒤 서서히 꺼지고, 그때부터 코골이를 들어요`}
+          {ss.offAfter === 'morning' ? '알람 30분 전에 서서히 꺼져요' : `${mm}:${sec} 뒤 서서히 꺼지고, 재생이 끝나요`}
         </Text>
       </View>
 
@@ -101,7 +101,7 @@ export default function NightSound() {
       {sheet === 'more' ? (
         <View style={[st.panel, { paddingHorizontal: 12 }]}>
           <MenuItem icon="music.note" label="다른 소리 고르기" onPress={() => { setSheet(null); router.push('/sound-sheet'); }} />
-          <MenuItem icon="moon.fill" label="지금 소리 끄고 녹음 시작" onPress={() => { setSheet(null); fadeToListen(2000); }} />
+          <MenuItem icon="moon.fill" label="지금 소리 끄기" onPress={() => { setSheet(null); fadeToListen(2000); }} />
           <Pressable onPress={() => setSheet(null)} style={st.close}><Text style={{ fontSize: 17, color: '#FFF' }}>닫기</Text></Pressable>
         </View>
       ) : null}
@@ -109,9 +109,9 @@ export default function NightSound() {
       {sheet === 'end' ? (
         <EndConfirm
           title="수면을 끝낼까요?"
-          body={`소리와 밤사이 녹음이 멈춰요. 앱 잠금과 ${fmtKo(wakeMin(nextWake()))} 알람은 그대로예요.`}
+          body={`소리가 멈추고 기록이 저장돼요. 앱 잠금과 ${fmtKo(wakeMin(nextWake()))} 알람은 그대로예요.`}
           action="끝내기"
-          onEnd={() => { endNight(); router.back(); }}
+          onEnd={() => router.dismissTo({ pathname: '/report', params: { date: finishNight() } })}
           onKeep={() => setSheet(null)}
         />
       ) : null}

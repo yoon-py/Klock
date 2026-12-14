@@ -12,12 +12,12 @@ import { Slider, Switch } from './index';
 import { wakeSoundName } from '../sounds';
 
 /** × 닫기 / 제목 / ✓ 저장 */
-export function SheetHeader({ title, onSave, saveLabel = '저장' }: { title: string; onSave?: () => void; saveLabel?: string }) {
+export function SheetHeader({ title, onSave, saveLabel = '저장', accent }: { title: string; onSave?: () => void; saveLabel?: string; accent?: ColorValue }) {
   return (
     <View style={s.header}>
       <CircleButton icon="xmark" label="닫기" onPress={() => router.back()} />
       <Text style={s.headerTitle}>{title}</Text>
-      {onSave ? <CircleButton icon="checkmark" label={saveLabel} tint={color.accent} onPress={onSave} /> : <View style={{ width: 44 }} />}
+      {onSave ? <CircleButton icon="checkmark" label={saveLabel} tint={accent ?? color.accent} ink={accent ? "#000" : undefined} onPress={onSave} /> : <View style={{ width: 44 }} />}
     </View>
   );
 }
@@ -35,10 +35,10 @@ export function PushHeader({ title, right }: { title: string; right?: ReactNode 
   );
 }
 
-function CircleButton({ icon, label, tint, onPress }: { icon: 'xmark' | 'checkmark'; label: string; tint?: ColorValue; onPress: () => void }) {
+function CircleButton({ icon, label, tint, ink = '#FFF', onPress }: { icon: 'xmark' | 'checkmark'; label: string; tint?: ColorValue; ink?: ColorValue; onPress: () => void }) {
   return (
-    <Pressable accessibilityLabel={label} onPress={onPress} style={[s.circle, { backgroundColor: tint ?? 'rgba(120,120,128,0.32)' }]}>
-      <SymbolView name={icon} size={icon === 'xmark' ? 15 : 18} tintColor="#FFFFFF" weight="bold" />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={[s.circle, { backgroundColor: tint ?? 'rgba(120,120,128,0.32)' }]}>
+      <SymbolView name={icon} size={icon === 'xmark' ? 15 : 18} tintColor={ink} weight="bold" />
     </Pressable>
   );
 }
@@ -123,7 +123,7 @@ export function MissionCard() {
 }
 
 /** 알람 소리: 사운드 및 햅틱 줄 + 음량 슬라이더 */
-export function AlarmSoundCard() {
+export function AlarmSoundCard({ accent }: { accent?: ColorValue } = {}) {
   const d = useDraft();
   const alarmSound = d.alarm ?? d.schedule;
   return (
@@ -132,7 +132,7 @@ export function AlarmSoundCard() {
       <View style={s.card}>
         <Pressable onPress={() => router.push({ pathname: '/sound-library', params: { mode: 'alarm', picker: '1' } })} style={({ pressed }) => [s.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.separator }, pressed && s.pressed]}>
           <Text style={{ ...font.body, color: color.text, flex: 1 }}>사운드</Text>
-          <Text style={{ ...font.body, color: color.textSecondary }}>{wakeSoundName(alarmSound.wakeSound)}</Text>
+          <Text style={{ ...font.body, color: accent ?? color.textSecondary }}>{wakeSoundName(alarmSound.wakeSound)}</Text>
           <SymbolView name="chevron.right" size={13} tintColor="#8E8E93" weight="semibold" />
         </Pressable>
         <View style={[s.row, { gap: 14 }]}>
@@ -153,11 +153,11 @@ export function AlarmSoundCard() {
 }
 
 /** 오른쪽 값 + › 가 있는 줄 */
-export function NavRow({ title, value, onPress, divider }: { title: string; value: string; onPress: () => void; divider?: boolean }) {
+export function NavRow({ title, value, onPress, divider, accent }: { title: string; value: string; onPress: () => void; divider?: boolean; accent?: ColorValue }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.row, divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.separator }, pressed && s.pressed]}>
-      <Text style={{ ...font.body, color: color.text, flex: 1 }}>{title}</Text>
-      <Text style={{ ...font.body, color: color.textSecondary }}>{value}</Text>
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [s.row, divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.separator }, pressed && s.pressed]}>
+      <Text style={{ ...font.body, color: color.text, flexGrow: 1 }}>{title}</Text>
+      <Text numberOfLines={2} style={{ ...font.body, color: accent ?? color.textSecondary, flexShrink: 1, textAlign: 'right' }}>{value}</Text>
       <SymbolView name="chevron.right" size={13} tintColor="#8E8E93" weight="semibold" />
     </Pressable>
   );

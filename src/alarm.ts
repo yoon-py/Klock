@@ -3,8 +3,9 @@
 // 미션을 끝낼 때까지 뒤따르는 알람을 미리 예약해 두고 끝내면 지워요 (SPEC 6.14).
 import * as Notifications from 'expo-notifications';
 import SlipperAlarm from '../modules/slipper-alarm';
+import { SCHEDULE_ALARM_ID } from './app-block';
 import { get, set } from './store';
-import { endNight, getNightState, nextWake } from './store/night';
+import { endNight, getNightState, nextWake, recordNightAlarm } from './store/night';
 import { isMissionActive, startRun } from './store/run';
 import type { WakeSoundId } from './store/types';
 import { toMin } from './time';
@@ -39,7 +40,7 @@ function upcomingRings(now = new Date()): Ring[] {
   if (s.enabled) {
     let d = nextWake(now);
     for (let i = 0; i < 7; i++) {
-      rings.push({ key: 'schedule@' + d.toISOString(), at: d, label: '', hasMissions: s.missions.length > 0, wakeSound: s.wakeSound });
+      rings.push({ key: SCHEDULE_ALARM_ID + '@' + d.toISOString(), at: d, label: '', hasMissions: s.missions.length > 0, wakeSound: s.wakeSound });
       d = nextWake(new Date(d.getTime() + 60_000));
     }
   }
@@ -179,10 +180,14 @@ export async function ring(key: string) {
     set('ringIds', { ...get('ringIds'), [key]: ids });
     set('activeRing', key);
   }
+  const reportDate = id === SCHEDULE_ALARM_ID ? recordNightAlarm(atOf(key)) : undefined;
   if (getNightState().active) endNight();
-  if (alarm && !alarm.repeat.some(Boolean)) set('alarms', get('alarms').map((a) => (a.id === id ? { ...a, enabled: false } : a))); // 1회성은 울린 뒤 꺼요
+  if (alarm && !alarm.repeat.some(Boolean)) set('alarms', get('alarms').map((a) => (a.id === id ? { ...a, enabled: false, appBlockFired: !!a.appBlockOnceAt } : a))); // 1회성은 울린 뒤 꺼요
   startRun(missions, {
     preview: false,
+    occurrence: key,
+    alarmId: id,
+    reportDate,
     label: alarm?.label,
     wakeSound: alarmSound.wakeSound,
     volume: alarmSound.volume,

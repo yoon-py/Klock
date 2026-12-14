@@ -1,12 +1,13 @@
 // 알람 추가 / 편집 (SPEC 6.2, 디자인 AlarmAdd)
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { AlarmSoundCard, MissionCard, SheetHeader, s as sheet } from '../../src/components/sheet';
+import { AlarmSoundCard, MissionCard, NavRow, SheetHeader, s as sheet } from '../../src/components/sheet';
 import { commitDraft, updateDraft, useDraft } from '../../src/store/draft';
 import { get } from '../../src/store';
-import { DAYS, fromMin, repeatKo, toMin } from '../../src/time';
-import { color, font } from '../../src/theme';
+import { isValidAppBlock } from '../../src/app-block';
+import { DAYS, fmtKo, fromMin, repeatKo, toMin } from '../../src/time';
+import { color, font, klockColor } from '../../src/theme';
 
 export default function AlarmAdd() {
   const { alarm } = useDraft();
@@ -18,9 +19,20 @@ export default function AlarmAdd() {
 
   return (
     <ScrollView style={{ backgroundColor: color.card }} contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
-      <SheetHeader title={isNew ? '알람 추가' : '알람 편집'} onSave={() => { commitDraft(); router.back(); }} />
+      <SheetHeader accent={klockColor.alarm} title={isNew ? '알람 추가' : '알람 편집'} onSave={() => {
+        if (alarm.appBlock && !isValidAppBlock(alarm.appBlock, alarm.time)) {
+          Alert.alert('앱 차단 시간을 확인해 주세요', '알람 시간에 맞춰 차단 시작과 종료를 다시 설정해 주세요.', [
+            { text: '취소', style: 'cancel' },
+            { text: '앱 차단 설정', onPress: () => router.push('/app-block') },
+          ]);
+          return;
+        }
+        commitDraft();
+        router.back();
+      }} />
 
-      <View style={[sheet.card, { paddingBottom: 20 }]}>
+      <View style={[sheet.card, { paddingTop: 14, paddingBottom: 20 }]}>
+        <Text style={st.time}>{fmtKo(m)}</Text>
         <DateTimePicker
           value={date}
           mode="time"
@@ -54,21 +66,27 @@ export default function AlarmAdd() {
               accessibilityLabel={d + '요일'}
               accessibilityState={{ selected: alarm.repeat[i] }}
               onPress={() => updateDraft((x) => { x.alarm!.repeat[i] = !x.alarm!.repeat[i]; })}
-              style={[st.day, { backgroundColor: alarm.repeat[i] ? color.accent : color.fill }]}>
-              <Text style={{ fontSize: 17, fontWeight: '500', color: color.text }}>{d}</Text>
+              style={[st.day, { backgroundColor: alarm.repeat[i] ? klockColor.alarm : color.fill }]}>
+              <Text style={{ fontSize: 17, fontWeight: '600', color: alarm.repeat[i] ? '#000' : color.text }}>{d}</Text>
             </Pressable>
           ))}
         </View>
       </View>
 
       <MissionCard />
-      <AlarmSoundCard />
+      <AlarmSoundCard accent={klockColor.alarm} />
+      {Platform.OS === 'ios' && (
+        <View style={sheet.card}>
+          <NavRow accent={alarm.appBlock ? klockColor.alarm : undefined} title="앱 차단" value={alarm.appBlock ? '켬' : '끔'} onPress={() => router.push('/app-block')} />
+        </View>
+      )}
     </ScrollView>
   );
 }
 
 const st = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 48, gap: 18 },
+  time: { ...font.headline, color: klockColor.alarm, alignSelf: 'center' },
   input: { flex: 1, height: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: color.fill, color: color.text, fontSize: 17 },
   day: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });

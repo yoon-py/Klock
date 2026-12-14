@@ -1,24 +1,12 @@
-// 사진 비교(Vision)와 스쿼트 카메라(MediaPipe). 설치판에만 있어요 (ios/).
+// 사진 비교와 동작 인식은 iOS 기기 안에서 처리해요.
 import { requireNativeView, requireOptionalNativeModule } from 'expo';
-import type { ViewProps } from 'react-native';
+import type { MovementCameraProps } from './movement';
 
 type SlipperVision = {
-  /** 두 사진의 특징 거리. 작을수록 같은 곳 */
   photoDistance(a: string, b: string): Promise<number>;
 };
 
-export default requireOptionalNativeModule<SlipperVision>('SlipperVision');
+const vision = requireOptionalNativeModule<SlipperVision>('SlipperVision');
+export default vision;
 
-export type SquatCameraProps = ViewProps & {
-  downAngle: number;
-  upAngle: number;
-  minVisibility: number;
-  minRepSec: number;
-  maxRepSec: number;
-  /** false면 화면만 보여 주고 세지 않아요 */
-  active: boolean;
-  onPose?: (e: { nativeEvent: { visible: boolean; angle?: number } }) => void;
-  onRep?: () => void;
-};
-
-export const SquatCamera = requireNativeView<SquatCameraProps>('SlipperVision');
+export const MovementCamera = vision ? requireNativeView<MovementCameraProps>('SlipperVision') : null;

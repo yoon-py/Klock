@@ -8,13 +8,20 @@ export const RHYTHM = {
   voiceAboveAmbientDb: 12, // 주변 소리보다 이만큼 크면 "말했다"로 봐요
 };
 
-// 스쿼트 (SPEC 6.15): 무릎 각도(엉덩이-무릎-발목)가 downAngle 아래로 갔다가 upAngle 위로 펴지면 1회
-export const SQUAT = {
-  downAngle: 100,
-  upAngle: 160,
-  minVisibility: 0.5, // 엉덩이·무릎·발목이 이만큼 확실히 보일 때만 세요 (0~1)
-  minRepSec: 0.8, // 너무 빨리 까딱하면 안 셈
-  maxRepSec: 6,
+// MediaPipe 미션. 거리 기준은 팔다리/몸통 길이에 대한 비율이에요.
+export const MOVEMENT = {
+  visibility: 0.45,
+  trackingGap: 0.35,
+  repMinSec: 0.16,
+  repMaxSec: 8,
+  squatDepth: 0.11,
+  squatReturn: 0.05,
+  pushupDepth: 25,
+  pushupReturn: 13,
+  danceSampleSec: 0.10,
+  danceMotion: 0.047,
+  danceGraceSec: 0.33,
+  poseHoldSec: 2,
 };
 
 // 수면 가이드 호흡 (SPEC 6.19): [들이쉬기, 참기, 내쉬기] 초, 몇 번

@@ -25,11 +25,18 @@
           }
         },
         "NSAlarmKitUsageDescription": "정한 기상 시각에 무음 모드에서도 알람을 울려요.",
-        "NSCameraUsageDescription": "사진·바코드·스쿼트 미션에서 카메라를 써요. 영상은 폰 안에서만 확인하고 저장하거나 보내지 않아요.",
-        "NSMicrophoneUsageDescription": "따라 말하기 미션과 밤사이 소리를 듣는 데 마이크를 써요. 폰 밖으로 보내지 않아요.",
+        "NSCameraUsageDescription": "동작, 사진, 바코드 미션에서 카메라를 사용해요. 동작 인식과 침대 정리 촬영은 기기 안에서 처리해요.",
+        "NSMicrophoneUsageDescription": "따라 말하기 미션과 밤사이 소리 측정에 마이크를 사용해요. 밤사이 소리는 크기만 기기에 저장해요.",
         "NSSpeechRecognitionUsageDescription": "따라 말하기 미션에서 말한 문장을 폰 안에서 알아들어요.",
         "NSMotionUsageDescription": "걷기 미션에서 걸음 수를 세요.",
-        "NSPhotoLibraryUsageDescription": "사진 미션에 쓸 사진을 앨범에서 골라요."
+        "NSPhotoLibraryUsageDescription": "사진 미션에 쓸 사진을 앨범에서 골라요.",
+        "NSHealthShareUsageDescription": "Apple Watch가 건강 앱에 기록한 수면 시간과 수면 단계를 일간 리포트에 보여줘요.",
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      },
+      "entitlements": {
+        "com.apple.developer.healthkit": true
       }
     },
     "plugins": [
@@ -41,6 +48,8 @@
       "expo-audio",
       "./plugins/with-ios-scene-lifecycle",
       "./plugins/with-mediapipe-link",
+      "./plugins/with-app-block",
+      "./plugins/with-standby-widget",
       [
         "expo-notifications",
         {

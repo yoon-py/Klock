@@ -37,3 +37,54 @@ export const font = {
 
 export const space = { xs: 4, s: 8, m: 16, l: 20, xl: 24 } as const;
 export const radius = { group: 22, sheetCard: 26, button: 14 } as const;
+
+/**
+ * Klock의 다크 화면에서 공통으로 쓰는 디자인 토큰.
+ * 기존 화면의 동적 색상은 그대로 두고, 새 디자인을 적용하는 화면부터 이 토큰을 공유해요.
+ */
+export const klockColor = {
+  background: '#000000',
+  card: '#141416',
+  cardPressed: '#1B1B1E',
+  cardBorder: '#2A2A2E',
+  textPrimary: '#F7F7F8',
+  textSecondary: '#B8B8BE',
+  textDisabled: '#8E8E93',
+  separator: '#303036',
+  alarm: '#03C75A',
+  alarmSwitchOff: '#48484A',
+  sleep: '#A078F5',
+  report: '#00C9F5',
+  profile: '#D1D1D6',
+  tabInactive: '#9A9AA1',
+} as const;
+
+export const klockGradient = {
+  brand: ['#03C75A', '#00D6B8', '#00C9F5'] as const,
+} as const;
+
+export const klockRadius = {
+  card: 22,
+  button: 19,
+  floatingButton: 34,
+  tabBar: 34,
+} as const;
+
+export const klockSpace = {
+  screen: 14,
+  card: 21,
+  section: 28,
+  tabClearance: 154,
+  webTabBottom: 54,
+  webTabHeight: 68,
+  floatingButtonGap: 22,
+} as const;
+
+export const klockFont = {
+  pageTitle: { fontSize: 36, lineHeight: 44, fontWeight: '800' as const, letterSpacing: -1.1 },
+  sectionTitle: { fontSize: 21, lineHeight: 27, fontWeight: '700' as const, letterSpacing: -0.5 },
+  cardTitle: { fontSize: 19, lineHeight: 25, fontWeight: '700' as const, letterSpacing: -0.35 },
+  time: { fontSize: 64, lineHeight: 70, fontWeight: '200' as const, letterSpacing: -2.1 },
+  meridiem: { fontSize: 27, lineHeight: 34, fontWeight: '300' as const, letterSpacing: -0.6 },
+  body: { fontSize: 14, lineHeight: 20, fontWeight: '400' as const, letterSpacing: -0.2 },
+} as const;

@@ -4,29 +4,40 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 import type { MissionConfig, WakeSoundId } from './types';
 import { get } from './index';
 import { wakeSoundFile } from '../sounds';
+import { SCHEDULE_ALARM_ID } from '../app-block';
+import { localDay, recordWake } from './mission-history';
 
 export type Run = {
   missions: MissionConfig[];
   index: number;
   preview: boolean;
   label: string;
-  startedAt: number;
+  firstMissionAt: number | null;
+  finishedAt: number | null;
+  completed: MissionConfig['type'][];
+  skipped: boolean;
+  occurrence?: string;
+  alarmId?: string;
+  reportDate?: string;
   wakeSound: WakeSoundId;
   volume: number;
   gentleWake: boolean;
 };
 
-let run: Run = { missions: [], index: 0, preview: true, label: '', startedAt: 0, wakeSound: 'dawn_bell', volume: 0.9, gentleWake: true };
+let run: Run = { missions: [], index: 0, preview: true, label: '', firstMissionAt: null, finishedAt: null, completed: [], skipped: false, wakeSound: 'dawn_bell', volume: 0.9, gentleWake: true };
 let onDone: (() => void) | undefined;
 let player: AudioPlayer | null = null;
 let ramp: ReturnType<typeof setInterval> | undefined;
 let missionActive = false;
+let attempt = 0;
+let missionResolved = false;
 
 export const getRun = () => run;
+export const getMissionAttempt = () => attempt;
 export const isMissionActive = () => missionActive;
 
 const ROUTE: Record<MissionConfig['type'], string> = {
-  squat: '/run/squat', walk: '/run/walk', photo: '/run/photo', barcode: '/run/scan', repeat_sentence: '/run/voice', rhythm: '/run/rhythm',
+  squat: '/run/squat', pushup: '/run/pose-camera', dance: '/run/pose-camera', pose: '/run/pose-camera', bed: '/run/bed', walk: '/run/walk', photo: '/run/photo', barcode: '/run/scan', repeat_sentence: '/run/voice', rhythm: '/run/rhythm',
 };
 
 /** 알람 화면부터 시작. 미리보기면 기록을 남기지 않아요. */
@@ -36,6 +47,9 @@ export function startRun(missions: MissionConfig[], opts: {
   wakeSound?: WakeSoundId;
   volume?: number;
   gentleWake?: boolean;
+  occurrence?: string;
+  alarmId?: string;
+  reportDate?: string;
   onDone?: () => void;
 }) {
   const schedule = get('schedule');
@@ -44,46 +58,109 @@ export function startRun(missions: MissionConfig[], opts: {
     index: 0,
     preview: opts.preview,
     label: opts.label ?? '',
-    startedAt: Date.now(),
+    firstMissionAt: null,
+    finishedAt: null,
+    completed: [],
+    skipped: false,
+    occurrence: opts.occurrence,
+    alarmId: opts.alarmId,
+    reportDate: opts.reportDate,
     wakeSound: opts.wakeSound ?? schedule.wakeSound,
     volume: opts.volume ?? schedule.volume,
     gentleWake: opts.gentleWake ?? schedule.gentleWake,
   };
   missionActive = false;
+  attempt++;
   onDone = opts.onDone;
   startSound();
   router.push('/run/alarm');
 }
 
-/** 알람 화면의 "미션 시작" / 미션 하나를 끝냈을 때 */
-export function goMission(index = run.index) {
-  run = { ...run, index };
-  const m = run.missions[index];
-  if (!m) return finish();
+/** 중간에 알람 화면으로 돌아오면 진행 중이던 미션부터 다시 시작해요. */
+export function goMission() {
+  if (run.finishedAt !== null || missionActive) return;
+  const mission = run.missions[run.index];
+  if (!mission) return finish();
+  run = { ...run, firstMissionAt: run.firstMissionAt ?? Date.now() };
+  attempt++;
+  missionResolved = false;
   missionActive = true;
-  quietAlarm(); // 미션을 하는 동안에는 기상 사운드를 완전히 꺼요
-  router.replace(ROUTE[m.type] as never);
+  quietAlarm();
+  router.replace(ROUTE[mission.type] as never);
 }
-export const nextMission = () => goMission(run.index + 1);
+
+export function resolveMission(expectedAttempt: number, completed: boolean) {
+  if (attempt !== expectedAttempt || !missionActive || missionResolved) return;
+  missionResolved = true;
+  missionActive = false;
+  const mission = run.missions[run.index];
+  run = {
+    ...run,
+    completed: completed ? [...run.completed, mission.type] : run.completed,
+    skipped: run.skipped || !completed,
+  };
+  const isLast = run.index === run.missions.length - 1;
+  if (isLast) settleRun();
+  return () => {
+    if (attempt !== expectedAttempt) return;
+    if (isLast) router.replace('/run/done');
+    else {
+      run = { ...run, index: run.index + 1 };
+      goMission();
+    }
+  };
+}
 
 export function backToAlarm() {
+  if (!missionActive) return;
   missionActive = false;
+  attempt++;
   setVolume(1);
   router.replace('/run/alarm');
 }
 
-/** 다 끝냄: 미리보기면 완료 화면, 실제 알람이면 아침 화면(나중 묶음) */
-export function finish() {
+function settleRun() {
+  if (run.finishedAt !== null) return;
+  const finishedAt = Date.now();
+  run = { ...run, finishedAt };
   missionActive = false;
   stopSound();
-  if (!run.preview) onDone?.(); // 실제 알람이면 뒤따르는 알람을 지워요 (src/alarm.ts)
+  const cleanup = onDone;
   onDone = undefined;
+  if (!run.preview) {
+    cleanup?.();
+    if (!run.skipped && run.occurrence && run.firstMissionAt !== null && run.completed.length) {
+      try {
+        recordWake({ occurrence: run.occurrence, startedAt: run.firstMissionAt, finishedAt, missions: run.completed });
+      } catch (error) {
+        console.warn('기상 기록을 저장할 수 없어요.', error);
+      }
+    }
+  }
+}
+
+export function finish() {
+  settleRun();
   router.replace('/run/done');
+}
+
+/** 테스트 빌드에서 남은 미션을 모두 건너뛰고 알람을 꺼요. */
+export function skipRun() {
+  if (run.finishedAt === null) run = { ...run, skipped: true };
+  attempt++;
+  finish();
 }
 
 export function closeRun() {
   missionActive = false;
   stopSound();
+  if (!run.preview && run.alarmId === SCHEDULE_ALARM_ID && run.occurrence) {
+    const at = new Date(run.occurrence.split('@')[1]);
+    if (Number.isFinite(at.getTime())) {
+      router.dismissTo({ pathname: '/report', params: { date: run.reportDate ?? localDay(at) } });
+      return;
+    }
+  }
   router.back();
 }
 

@@ -10,18 +10,18 @@ import { color } from '../../src/theme';
 export default function MissionPick() {
   const { at } = useLocalSearchParams<{ at?: string }>();
   const list = draftMissions(useDraft());
+  const index = at === undefined ? list.length : Number(at);
 
   const pick = (type: MissionType) => {
-    if (list.some((m) => m.type === type)) return; // 이미 고른 미션은 다시 못 골라요
+    if (index < 0 || index >= 5 || list.some((m) => m.type === type)) return;
     Haptics.selectionAsync();
     const next = list.slice();
-    const i = at !== undefined ? Number(at) : next.length;
-    next[i] = MISSIONS[type].make();
+    next[index] = MISSIONS[type].make();
     setDraftMissions(next);
     router.back();
     // 설정할 게 있는 미션은 바로 설정 화면으로. 거기서 저장해야 칸에 남아요.
     const settings = MISSIONS[type].settings;
-    if (settings) router.push({ pathname: settings as never, params: { i, adding: at === undefined ? 1 : 0 } });
+    if (settings) router.push({ pathname: settings as never, params: { i: index, adding: at === undefined ? 1 : 0 } });
   };
 
   return (
@@ -40,7 +40,7 @@ export default function MissionPick() {
               const m = MISSIONS[t];
               const added = list.some((x) => x.type === t);
               return (
-                <Pressable key={t} onPress={() => pick(t)} accessibilityState={{ disabled: added, selected: added }} style={({ pressed }) => [st.row, pressed && !added && { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
+                <Pressable key={t} onPress={() => pick(t)} disabled={added} accessibilityState={{ disabled: added, selected: added }} style={({ pressed }) => [st.row, pressed && !added && { backgroundColor: 'rgba(255,255,255,0.06)' }]}>
                   <View style={[st.tile, { backgroundColor: m.bg }]}>
                     <SymbolView name={m.icon} size={28} tintColor={m.fg} />
                   </View>

@@ -1,19 +1,18 @@
 // 수면 중 · 소리 꺼진 뒤 듣기 (SPEC 6.13, 디자인 NightSession)
-// 주변 소리 dB는 마이크로 실제로 재요. TODO: 코골이·잠꼬대 감지(SoundAnalysis)와 구간 저장, 화면 꺼져도 계속 듣기(설치판)
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import Svg, { Path } from 'react-native-svg';
-import { File } from 'expo-file-system';
-import { RecordingPresets, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import { NativeSleep } from '../../modules/klock-sleep';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EndConfirm } from '../../src/components/EndConfirm';
-import { get, useSetting } from '../../src/store';
-import { endNight, nextWake, useNight, wakeMin } from '../../src/store/night';
+import { useSetting } from '../../src/store';
+import { finishNight, nextWake, useNight, wakeMin } from '../../src/store/night';
 import { soundLine } from '../../src/scenes';
-import { durKo, fmtKo, toMin } from '../../src/time';
+import { soundLevel } from '../../src/sound-level';
+import { durKo, fmtKo } from '../../src/time';
 
 const wave = (amp: number, period: number, phase: number) =>
   'M0 40 ' + Array.from({ length: 79 }, (_, i) => `L${i * 10} ${(40 + amp * Math.sin((i * 10) / period + phase)).toFixed(1)}`).join(' ');
@@ -28,7 +27,7 @@ export default function NightSession() {
   const inset = useSafeAreaInsets();
   const night = useNight();
   const [ss] = useSetting('sleepSound');
-  const [schedule] = useSetting('schedule');
+  const [prefs] = useSetting('prefs');
   const [now, setNow] = useState(new Date());
   const [db, setDb] = useState<number | null>(null);
   const [ending, setEnding] = useState(false);
@@ -37,23 +36,13 @@ export default function NightSession() {
   useEffect(() => { if (night.active && night.phase === 'sound') router.replace('/night/sound'); }, [night.active, night.phase]);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(t); }, []);
 
-  // 주변 소리 크기: 1~2초마다 갱신 (녹음 파일은 지워요, 폰 밖으로 안 보내요)
-  const recorder = useAudioRecorder({ ...RecordingPresets.LOW_QUALITY, isMeteringEnabled: true });
   useEffect(() => {
-    let poll: ReturnType<typeof setInterval>;
-    if (!get('prefs').recordNight) return; // 설정에서 녹음을 끄면 듣지도 않아요
-    (async () => {
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      // metering은 0이 가장 큰 소리(dBFS)라서, 사람이 보기 편한 dB로 대략 옮겨요 (+90)
-      poll = setInterval(() => { const m = recorder.getStatus().metering; if (m !== undefined) setDb(Math.max(20, Math.round(m + 90))); }, 1500);
-    })().catch(() => {});
-    return () => {
-      clearInterval(poll);
-      recorder.stop().then(() => { if (recorder.uri) new File(recorder.uri).delete(); }).catch(() => {});
-    };
-  }, [recorder]);
+    if (!prefs.recordNight || !night.active) return;
+    const update = () => setDb(NativeSleep?.liveLevel() ?? null);
+    update();
+    const timer = setInterval(update, 1500);
+    return () => clearInterval(timer);
+  }, [prefs.recordNight, night.active]);
 
   const move = useRef(WAVES.map(() => new Animated.Value(0))).current;
   useEffect(() => {
@@ -84,8 +73,13 @@ export default function NightSession() {
         </View>
 
         <View style={st.status}>
-          <Text maxFontSizeMultiplier={1.15} style={st.statusTitle}>{!get('prefs').recordNight ? '밤사이 소리 녹음이 꺼져 있어요' : ss.offAfter === 'morning' ? '아침까지 재생 중' : '코골이 탐색 중'}</Text>
-          <Text maxFontSizeMultiplier={1.15} style={st.meter}>주변 소리 <Text style={st.db}>{db ?? '--'}dB</Text></Text>
+          <Text maxFontSizeMultiplier={1.15} style={st.statusTitle}>{!prefs.recordNight ? '주변 소리 측정이 꺼져 있어요' : db === null ? '마이크 입력을 확인할 수 없어요' : '주변 소리 측정 중'}</Text>
+          {prefs.recordNight && db !== null ? (
+            <>
+              <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.15} style={st.level}>{soundLevel(db)}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={st.meter}>마이크 기준 {db} dBFS</Text>
+            </>
+          ) : null}
         </View>
 
         <Pressable onPress={() => setEnding(true)} style={st.end}>
@@ -96,7 +90,7 @@ export default function NightSession() {
           <View style={st.thumb}><SymbolView name="moon.fill" size={18} tintColor="#D1D1D6" /></View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text maxFontSizeMultiplier={1.15} style={st.cardTitle} numberOfLines={1}>{soundLine(ss.scenes)}</Text>
-            <Text maxFontSizeMultiplier={1.15} style={st.cardNote} numberOfLines={2}>소리가 꺼졌어요 · 코골이를 듣는 중</Text>
+            <Text maxFontSizeMultiplier={1.15} style={st.cardNote} numberOfLines={2}>수면 사운드가 꺼졌어요</Text>
           </View>
           <Pressable accessibilityLabel="수면 사운드 고르기" onPress={() => router.push('/sound-sheet')} style={st.gridButton}>
             <SymbolView name="square.grid.2x2.fill" size={22} tintColor="#FFF" />
@@ -109,9 +103,9 @@ export default function NightSession() {
           <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.5)' }]} onPress={() => setEnding(false)} />
           <EndConfirm
             title="수면 기록을 끝낼까요?"
-            body={`밤사이 소리 녹음이 멈춰요. 앱 잠금과 ${fmtKo(wakeMin(nextWake()))} 알람은 그대로예요.`}
+            body={`수면 기록이 저장돼요. 앱 잠금과 ${fmtKo(wakeMin(nextWake()))} 알람은 그대로예요.`}
             action="기록 끝내기"
-            onEnd={() => { endNight(); router.back(); }}
+            onEnd={() => router.dismissTo({ pathname: '/report', params: { date: finishNight() } })}
             onKeep={() => setEnding(false)}
           />
         </>
@@ -127,10 +121,10 @@ const st = StyleSheet.create({
   clock: { width: '100%', textAlign: 'center', fontSize: 78, lineHeight: 88, fontWeight: '600', letterSpacing: -2, color: '#FFF' },
   until: { fontSize: 18, textAlign: 'center', color: '#D1D2E0' },
   wave: { flexShrink: 0, width: '100%', height: 80, marginTop: 46, overflow: 'hidden' },
-  status: { flex: 1, minHeight: 92, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', gap: 7 },
+  status: { flex: 1, minHeight: 112, paddingHorizontal: 22, alignItems: 'center', justifyContent: 'center', gap: 6 },
   statusTitle: { fontSize: 19, textAlign: 'center', color: '#8E90A8' },
-  meter: { fontSize: 15, color: '#8E90A8' },
-  db: { fontSize: 16, fontWeight: '700', color: '#D1D1D6' },
+  level: { fontSize: 28, lineHeight: 36, fontWeight: '700', color: '#F2F2F7' },
+  meter: { fontSize: 13, color: '#6F718A' },
   end: { flexShrink: 0, alignSelf: 'center', width: 84, height: 52, marginBottom: 14, borderRadius: 14, backgroundColor: '#F2F2F7', alignItems: 'center', justifyContent: 'center' },
   endText: { fontSize: 17, fontWeight: '700', color: '#000' },
   card: { flexShrink: 0, minHeight: 82, marginHorizontal: 16, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, backgroundColor: '#24242C', flexDirection: 'row', alignItems: 'center', gap: 12 },
